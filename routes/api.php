@@ -8,5 +8,5 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-Route::post('/nps-alerts/ingest', [NpsAlertIngestController::class, 'ingest'])
-    ->middleware('auth:sanctum');
+Route::middleware(['auth:sanctum', 'abilities:nps:ingest'])
+    ->post('/nps-alerts/ingest', [NpsAlertIngestController::class, 'ingest']);
