@@ -33,7 +33,7 @@ class IngestNpsAlertsRequest extends FormRequest
 
             // optional sync fields from WP
             'alerts.*.wp_post_id'      => ['nullable', 'integer'],
-            'alerts.*.wp_status'       => ['nullable', 'string', Rule::in(WpPostStatus::knownValues())],
+            'alerts.*.wp_status'       => ['nullable',  Rule::in(WpPostStatus::knownValues())],
         ];
     }
 }

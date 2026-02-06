@@ -10,6 +10,8 @@ enum WpPostStatus: string
     case Pending = 'pending';
     case Private = 'private';
     case Trash = 'trash';
+    case AutoDraft = 'auto-draft';
+    case Inherit = 'inherit';
 
     public static function knownValues(): array
     {
