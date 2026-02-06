@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Enums\WpPostStatus;
 
 class IngestNpsAlertsRequest extends FormRequest
 {
@@ -31,7 +33,7 @@ class IngestNpsAlertsRequest extends FormRequest
 
             // optional sync fields from WP
             'alerts.*.wp_post_id'      => ['nullable', 'integer'],
-            'alerts.*.wp_status'       => ['nullable', 'string'],
+            'alerts.*.wp_status'       => ['nullable', 'string', Rule::in(WpPostStatus::knownValues())],
         ];
     }
 }

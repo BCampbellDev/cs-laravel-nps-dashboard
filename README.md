@@ -1,59 +1,201 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# CS Laravel NPS Dashboard
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+This project is a **Laravel-based admin dashboard and data service** that ingests, stores, and manages **National Park Service (NPS) Alerts** for use across a headless ecosystem.
 
-## About Laravel
+It acts as the **authoritative data layer** for alert status, synchronization state, and editorial visibility — separate from WordPress content rendering.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Purpose
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+This Laravel application demonstrates:
 
-## Learning Laravel
+- Secure API ingestion using **Sanctum personal access tokens**
+- Eloquent models with real-world sync metadata
+- API-first architecture (no tight coupling to the frontend)
+- Integration with:
+    - WordPress (editorial state)
+    - Node.js gateway (data orchestration)
+    - External APIs (NPS)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+In the larger system:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **WordPress** handles editorial content
+- **Node.js** acts as the integration gateway
+- **Laravel** owns structured data, auditability, and dashboards
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## NPS Alerts Data Model
 
-### Premium Partners
+### `nps_alerts` Table
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+The `nps_alerts` table stores normalized alert data along with synchronization metadata.
 
-## Contributing
+**Key Fields**
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Column            | Purpose                                                   |
+| ----------------- | --------------------------------------------------------- |
+| `nps_id`          | Unique identifier from the NPS API                        |
+| `title`           | Alert title                                               |
+| `park_code`       | NPS park code (e.g. `cane`)                               |
+| `category`        | Alert category (closure, caution, etc.)                   |
+| `description`     | Alert description                                         |
+| `url`             | Source URL on nps.gov                                     |
+| `last_indexed_at` | Timestamp from NPS                                        |
+| `wp_post_id`      | Related WordPress post ID                                 |
+| `wp_status`       | WordPress editorial state                                 |
+| `last_synced_at`  | Last sync timestamp                                       |
+| `sync_source`     | Source of the update (`node-gateway`, `wp-webhook`, etc.) |
 
-## Code of Conduct
+A unique index on `nps_id` ensures safe upserts.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## Eloquent Model
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+**`App\Models\NpsAlert`**
 
-## License
+- Backed by the `nps_alerts` table
+- Used for:
+    - Ingesting external data
+    - Updating editorial status
+    - Powering future dashboards
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This model is designed for **incremental enrichment**, not just raw ingestion.
+
+---
+
+## API Endpoints
+
+### 1. Ingest NPS Alerts
+
+**Endpoint**
+
+```
+POST /api/nps-alerts/ingest
+```
+
+**Auth**
+
+- `Authorization: Bearer <token>` (Laravel Sanctum)
+
+**Purpose**
+
+- Receive batches of alerts from the Node gateway
+- Create or update records via `nps_id`
+- Track sync metadata
+
+**Example Payload**
+
+```json
+{
+    "source": "node-gateway",
+    "alerts": [
+        {
+            "nps_id": "6EF2FA11-86EE-47CA-960B-7FDAE78C05ED",
+            "title": "Park Closure: Visitor Center Closed",
+            "park_code": "cane",
+            "category": "Park Closure",
+            "url": "https://www.nps.gov/cane/index.htm",
+            "last_indexed_at": "2026-01-31 00:00:00",
+            "description": "Due to freezing temperatures..."
+        }
+    ]
+}
+```
+
+---
+
+### 2. WordPress Publish Events
+
+**Endpoint**
+
+```
+POST /api/wp-alerts/published
+```
+
+**Purpose**
+
+- Receive webhook notifications when WordPress publishes or updates an alert
+- Update:
+    - `wp_post_id`
+    - `wp_status`
+    - publish timestamps
+
+This keeps Laravel aware of **editorial state**, not just data existence.
+
+---
+
+## Authentication & Middleware
+
+All API endpoints are protected using **Laravel Sanctum**.
+
+- Personal access tokens are created for:
+    - Node gateway ingestion
+    - WordPress webhook events
+- Routes use `auth:sanctum` middleware
+- Requests are validated using **Form Request classes**
+
+This ensures:
+
+- Only trusted services can write data
+- Clear separation between ingestion and presentation
+
+---
+
+## Validation Layer
+
+Incoming requests are validated using dedicated Request classes, e.g.:
+
+- `IngestNpsAlertsRequest`
+
+Validation rules enforce:
+
+- Required alert structure
+- Correct data types
+- Protection against malformed or partial payloads
+
+---
+
+## Local Development
+
+```bash
+php artisan serve
+```
+
+```bash
+php artisan migrate
+```
+
+Inspect data using Tinker:
+
+```bash
+php artisan tinker
+>>> App\Models\NpsAlert::latest()->get();
+```
+
+---
+
+## Future Enhancements
+
+Planned next steps:
+
+- Vue.js admin dashboard (Jetstream)
+- Park-based filtering & analytics
+- Editorial vs data sync visual indicators
+- Role-based access control
+- CI workflows for API validation
+
+---
+
+## Summary
+
+This Laravel application represents the **data and administration layer** of a larger headless system.
+
+It demonstrates how Laravel excels at:
+
+- Secure APIs
+- Structured data modeling
+- Long-lived business logic
+- Acting as a backbone service in distributed architectures

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use App\Enums\WpPostStatus;
 
 class NpsAlert extends Model
 {
@@ -35,6 +36,7 @@ class NpsAlert extends Model
     protected $casts = [
         'last_indexed_at' => 'datetime',
         'last_synced_at'  => 'datetime',
+        'wp_status' => WpPostStatus::class,
     ];
 
     /**
@@ -79,7 +81,7 @@ class NpsAlert extends Model
     {
         return $query->where(function ($q) {
             $q->whereNull('wp_status')
-              ->orWhere('wp_status', '!=', 'publish');
+                ->orWhere('wp_status', '!=', 'publish');
         });
     }
 }
